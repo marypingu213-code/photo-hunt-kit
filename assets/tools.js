@@ -37,7 +37,7 @@ function wheel(root){
   pk.innerHTML=st.picked.length?'抽過：'+st.picked.map(n=>`<span>${n}</span>`).join(''):'';save(PKEY,st)}
  function spin(){if(spinning)return;const pool=NUMS.map((n,k)=>k).filter(k=>!(st.noRepeat&&st.picked.includes(NUMS[k])));
   if(!pool.length){lab.textContent='全部抽完了！';num.textContent='★';num.style.fontSize='';return}
-  const k=pool[Math.floor(Math.random()*pool.length)];spinning=true;hub.disabled=true;res.classList.remove('pop');
+  const k=pool[Math.floor(Math.random()*pool.length)];spinning=true;hub.disabled=true;if(window.PhotoHunt&&PhotoHunt.music)PhotoHunt.music.ensure(root.closest('.slide'));res.classList.remove('pop');
   lab.textContent='轉呀轉…';num.textContent='…';num.style.fontSize='';
   const target=(360-(k*60+30)+(Math.random()*36-18)+3600)%360;const cur=((angle%360)+360)%360;
   angle+=360*6+((target-cur+360)%360);rot.style.transform=`rotate(${angle}deg)`;upright();
@@ -67,5 +67,84 @@ function board(root){
  addEventListener('storage',e=>{if(e.key===KEY){const s=load(KEY,{g:[0,0,0],p:{}});st.g=s.g;Object.assign(st.p,s.p);paint()}});
  paint();return {};
 }
-window.PhotoHunt={wheel,board};
+
+function musicInit(){
+ const NOTE='<svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 4v11.55A3.5 3.5 0 1 0 12 19V8h7V4h-9z"/></svg>';
+ const PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="6" y="5" width="4.5" height="14" rx="1.2"/><rect fill="currentColor" x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>';
+ let gestured=false;
+ const mark=()=>{gestured=true};
+ addEventListener('pointerdown',mark,{passive:true});
+ addEventListener('keydown',mark);
+ addEventListener('touchstart',mark,{passive:true});
+ function fade(audio,target,ms,done){
+  if(audio._fade){cancelAnimationFrame(audio._fade);audio._fade=null}
+  const start=audio.volume,t0=performance.now();
+  (function tick(t){
+    const p=Math.min(1,(t-t0)/ms);
+    audio.volume=start+(target-start)*p;
+    if(p<1)audio._fade=requestAnimationFrame(tick);
+    else{audio.volume=target;audio._fade=null;if(done)done()}
+  })(t0);
+ }
+ function paint(btn,on){
+  if(!btn)return;
+  btn.setAttribute('aria-pressed',on?'true':'false');
+  btn.setAttribute('aria-label',on?'pause':'play');
+  btn.innerHTML=on?PAUSE:NOTE;
+ }
+ function stop(m){
+  if(!m)return;
+  const a=m.audio;
+  paint(m.btn,false);
+  if(a.paused&&a.volume===0)return;
+  fade(a,0,350,()=>{try{a.pause()}catch(e){}});
+ }
+ function play(m){
+  if(!m)return;
+  document.querySelectorAll('.slide[data-music]').forEach(s=>{if(s._music&&s._music!==m)stop(s._music)});
+  const a=m.audio;
+  if(a.paused)a.volume=0;
+  const go=()=>{fade(a,.85,400);paint(m.btn,true)};
+  try{
+    const p=a.play();
+    if(p&&p.then)p.then(go).catch(()=>paint(m.btn,false));
+    else go();
+  }catch(e){paint(m.btn,false)}
+ }
+ function bind(slide){
+  const src=slide.getAttribute('data-music');if(!src)return;
+  let audio=slide.querySelector('audio.slide-music');
+  if(!audio){audio=document.createElement('audio');audio.className='slide-music';audio.setAttribute('src',src);audio.src=src;audio.loop=true;audio.preload='auto';slide.prepend(audio)}
+  let btn=slide.querySelector('.music-btn');
+  if(!btn){btn=document.createElement('button');btn.type='button';btn.className='music-btn';slide.prepend(btn)}
+  audio.volume=0;paint(btn,false);
+  btn.addEventListener('click',e=>{e.stopPropagation();gestured=true;if(audio.paused)play(slide._music);else stop(slide._music)});
+  slide._music={audio,btn};
+ }
+ document.querySelectorAll('.slide[data-music]').forEach(bind);
+ function current(){return document.querySelector('.slide.on[data-music]')}
+ const NAV=new Set(['ArrowRight','ArrowDown','PageDown',' ','Enter','ArrowLeft','ArrowUp','PageUp','Backspace','Home','End']);
+ function onFirst(e){
+  if(onFirst.done)return;onFirst.done=true;gestured=true;
+  if(e&&e.target&&e.target.closest&&e.target.closest('.music-btn'))return;
+  if(e&&e.key&&NAV.has(e.key))return;
+  const s=current();if(s&&s._music)play(s._music);
+ }
+ addEventListener('pointerdown',onFirst,{passive:true,capture:true});
+ addEventListener('keydown',onFirst,true);
+ function sync(slide){
+  document.querySelectorAll('.slide[data-music]').forEach(s=>{
+   if(!s._music)return;
+   if(s===slide){if(gestured)play(s._music)}
+   else stop(s._music);
+  });
+ }
+ function ensure(slide){
+  gestured=true;
+  const s=slide&&slide.nodeType?slide:current();
+  if(s&&s._music)play(s._music);
+ }
+ return {sync,ensure};
+}
+window.PhotoHunt={wheel,board,music:musicInit()};
 })();

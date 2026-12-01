@@ -45,3 +45,12 @@
 #sbBtn{position:fixed;right:18px;top:14px;z-index:9;font:inherit;font-size:20px;border:none;border-radius:24px;padding:8px 18px;background:#ffffffd9;color:#4A3F35;cursor:pointer;box-shadow:0 2px 6px #0002}
 body.shot #sbBtn{display:none}
 .wheel-rot .lbl{transform-box:fill-box;transform-origin:center;transition:transform 4.8s cubic-bezier(.12,.7,.18,1)}
+
+/* slide background music toggle */
+.music-btn{position:absolute;top:22px;left:28px;z-index:8;width:72px;height:72px;border:none;border-radius:50%;background:#ffffffd9;color:#4A3F35;cursor:pointer;box-shadow:0 2px 6px #0002;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
+.slide .music-btn{position:absolute}
+.music-btn svg{width:36px;height:36px;display:block}
+.music-btn[aria-pressed="true"]{background:#F9D0D6ee;box-shadow:0 2px 6px #0002,0 0 0 4px #F9D0D688}
+.music-btn[aria-pressed="true"] svg.note{animation:musicPulse 1s ease-in-out infinite}
+@keyframes musicPulse{50%{transform:scale(1.14)}}
+.music-btn:active{transform:scale(.94)}
